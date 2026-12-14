@@ -39,43 +39,43 @@ def save_data(data):
 
 
 def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adherence_pct):
-    """Simple cautious summary of logged vitals and adherence (not a medical diagnosis)."""
+    """Clinical observation summary based on recorded parameters (not a formal diagnosis)."""
     tips = []
     score = 0
 
     if systolic_bp >= 140 or diastolic_bp >= 90:
         score += 2
-        tips.append("Logged blood pressure is above 140/90 mmHg. Please consult a doctor for a proper evaluation.")
+        tips.append("Blood pressure exceeds 140/90 mmHg (hypertensive threshold). Please schedule a clinical evaluation with your physician.")
     elif systolic_bp >= 130:
         score += 1
-        tips.append("Logged blood pressure is slightly above 120/80 mmHg. Consider sharing these readings with your doctor.")
+        tips.append("Blood pressure is mildly elevated above 120/80 mmHg. Consider monitoring trends and reviewing them with your physician.")
 
     if blood_sugar >= 126:
         score += 2
-        tips.append("Logged fasting blood sugar is 126 mg/dL or higher. Discuss this reading with a healthcare professional.")
+        tips.append("Fasting blood glucose is 126 mg/dL or higher (hyperglycemic threshold). Consult your physician for diagnostic confirmation.")
     elif blood_sugar >= 100:
         score += 1
-        tips.append("Logged blood sugar is slightly above 99 mg/dL. Monitor your readings and ask your doctor for guidance.")
+        tips.append("Fasting blood glucose is mildly elevated (100–125 mg/dL). Ongoing monitoring and physician consultation are advised.")
 
     if sleep_hours < 6:
         score += 1
-        tips.append("Logged sleep is under 6 hours. Mention ongoing sleep issues to your doctor.")
+        tips.append("Sleep duration is below 6 hours. Persistent sleep insufficiency should be discussed during a clinical consultation.")
 
     if adherence_pct < 75:
         score += 2
-        tips.append("Some scheduled doses are unmarked. Follow your prescribed plan and speak with your doctor if you have trouble taking them.")
+        tips.append("Medication adherence is below 75%. Maintain your prescribed regimen and consult your physician or pharmacist regarding any barriers.")
 
     if score >= 4:
-        level = "Doctor Review Advised"
+        level = "Clinical Evaluation Recommended"
     elif score >= 2:
-        level = "Some Values Elevated"
+        level = "Borderline Clinical Findings"
     else:
-        level = "Within Typical Range"
+        level = "Within Reference Limits"
 
     if not tips:
-        tips.append("Logged numbers are within typical reference ranges, though only a doctor can assess your overall health.")
+        tips.append("Recorded parameters fall within standard reference intervals; however, a comprehensive clinical examination is required to confirm overall health status.")
 
-    tips.append("This tool does not diagnose or guarantee health outcomes. Consult a qualified doctor for medical decisions.")
+    tips.append("Disclaimer: These automated observations are informational only and do not constitute a medical diagnosis or guarantee of clinical outcomes.")
 
     return {"level": level, "tips": tips}
 
