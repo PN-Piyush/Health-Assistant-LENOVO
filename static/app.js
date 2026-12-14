@@ -89,6 +89,9 @@ document.getElementById("med-form").addEventListener("submit", async (e) => {
   });
   e.target.reset();
   await loadAll();
+  const msg = document.getElementById("health-saved-msg");
+  msg.classList.remove("hidden");
+  setTimeout(() => msg.classList.add("hidden"), 2500);
 });
 
 document.getElementById("health-form").addEventListener("submit", async (e) => {
@@ -104,6 +107,9 @@ document.getElementById("health-form").addEventListener("submit", async (e) => {
     }),
   });
   await loadAll();
+  const msg = document.getElementById("health-saved-msg");
+  msg.classList.remove("hidden");
+  setTimeout(() => msg.classList.add("hidden"), 2500);
 });
 
 async function askAssistant(question) {

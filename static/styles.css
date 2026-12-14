@@ -109,6 +109,31 @@ body {
   gap: 6px;
 }
 
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #2e8b57;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.saved-msg {
+  font-size: 13px;
+  color: #166534;
+  font-weight: 600;
+}
+
 .kpi-label {
   font-size: 12px;
   text-transform: uppercase;
