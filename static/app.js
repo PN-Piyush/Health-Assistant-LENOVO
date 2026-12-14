@@ -27,6 +27,8 @@ async function loadAll() {
   document.getElementById("h-sleep").value = data.health.sleep_hours;
 
   document.getElementById("health-risk-badge").textContent = data.risk.level;
+  document.getElementById("med-adherence").textContent = `${data.adherence}% (${data.taken_count}/${data.total_count})`;
+  document.getElementById("med-risk").textContent = data.risk.level;
 
   const tipsHtml = data.risk.tips.map((t) => `<li>${t}</li>`).join("");
   document.getElementById("dash-tips").innerHTML = tipsHtml;
@@ -37,11 +39,11 @@ async function loadAll() {
       (m) => `
       <div class="med-item">
         <div class="med-info">
-          <strong>${m.name} (${m.dose})</strong>
+          <strong>${m.name} (${m.dose}) <span class="status-tag ${m.taken ? "taken" : "pending"}">${m.taken ? "Taken" : "Pending"}</span></strong>
           <span>Time: ${m.time}</span>
         </div>
         <button onclick="toggleMed(${m.id})" class="btn-small ${m.taken ? "taken" : ""}">
-          ${m.taken ? "Taken" : "Mark Taken"}
+          ${m.taken ? "Undo" : "Mark Taken"}
         </button>
       </div>`
     )
@@ -52,12 +54,12 @@ async function loadAll() {
       (m) => `
       <div class="med-item">
         <div class="med-info">
-          <strong>${m.name} (${m.dose})</strong>
+          <strong>${m.name} (${m.dose}) <span class="status-tag ${m.taken ? "taken" : "pending"}">${m.taken ? "Taken" : "Pending"}</span></strong>
           <span>Time: ${m.time}</span>
         </div>
         <div class="med-actions">
           <button onclick="toggleMed(${m.id})" class="btn-small ${m.taken ? "taken" : ""}">
-            ${m.taken ? "Taken" : "Pending"}
+            ${m.taken ? "Undo" : "Mark Taken"}
           </button>
           <button onclick="deleteMed(${m.id})" class="btn-small danger">Delete</button>
         </div>
