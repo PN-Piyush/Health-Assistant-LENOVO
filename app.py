@@ -39,79 +39,79 @@ def save_data(data):
 
 
 def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adherence_pct):
-    """Simple rule-based health risk checker."""
+    """Simple cautious summary of logged vitals and adherence (not a medical diagnosis)."""
     tips = []
     score = 0
 
     if systolic_bp >= 140 or diastolic_bp >= 90:
         score += 2
-        tips.append("Blood pressure is high. Reduce salt and consult a doctor.")
+        tips.append("Logged blood pressure is above 140/90 mmHg. Please consult a doctor for a proper evaluation.")
     elif systolic_bp >= 130:
         score += 1
-        tips.append("Blood pressure is slightly elevated. Try a 20-minute daily walk.")
+        tips.append("Logged blood pressure is slightly above 120/80 mmHg. Consider sharing these readings with your doctor.")
 
     if blood_sugar >= 126:
         score += 2
-        tips.append("Fasting blood sugar is high. Limit sugary drinks and refined carbs.")
+        tips.append("Logged fasting blood sugar is 126 mg/dL or higher. Discuss this reading with a healthcare professional.")
     elif blood_sugar >= 100:
         score += 1
-        tips.append("Blood sugar is slightly above normal. Eat more fiber and vegetables.")
+        tips.append("Logged blood sugar is slightly above 99 mg/dL. Monitor your readings and ask your doctor for guidance.")
 
     if sleep_hours < 6:
         score += 1
-        tips.append("You are getting less than 6 hours of sleep. Aim for 7 to 8 hours.")
+        tips.append("Logged sleep is under 6 hours. Mention ongoing sleep issues to your doctor.")
 
     if adherence_pct < 75:
         score += 2
-        tips.append("You missed several medicines. Set daily mealtime reminders.")
+        tips.append("Some scheduled doses are unmarked. Follow your prescribed plan and speak with your doctor if you have trouble taking them.")
 
     if score >= 4:
-        level = "High Risk"
+        level = "Doctor Review Advised"
     elif score >= 2:
-        level = "Moderate Risk"
+        level = "Some Values Elevated"
     else:
-        level = "Low Risk"
+        level = "Within Typical Range"
 
     if not tips:
-        tips.append("Great job! Your vitals and medicine habits look healthy.")
+        tips.append("Logged numbers are within typical reference ranges, though only a doctor can assess your overall health.")
+
+    tips.append("This tool does not diagnose or guarantee health outcomes. Consult a qualified doctor for medical decisions.")
 
     return {"level": level, "tips": tips}
 
 
 def get_ai_reply(question):
-    """Simple keyword-based AI health assistant."""
+    """Simple keyword-based health information assistant (not a medical diagnosis)."""
     q = question.lower().strip()
 
     if "miss" in q or "forgot" in q or "skip" in q:
         return (
-            "If you miss a dose, take it as soon as you remember. "
-            "If it is almost time for your next dose, skip the missed one and continue normally. "
-            "Never take a double dose."
+            "General guidance for a missed dose is often to take it when remembered unless the next dose is soon, "
+            "and to avoid doubling doses—however, rules vary by medicine. Please check your prescription label or ask your doctor or pharmacist."
         )
     if "pressure" in q or "bp" in q or "hypertension" in q:
         return (
-            "Normal blood pressure is below 120/80 mmHg. "
-            "To keep it healthy, eat less salt, exercise for 30 minutes a day, "
-            "and take your blood pressure medicine on time."
+            "A typical reference blood pressure is below 120/80 mmHg, though individual targets vary by person. "
+            "Lifestyle habits may support blood pressure, but only your doctor can evaluate your readings or adjust treatment."
         )
     if "sugar" in q or "glucose" in q or "diabetes" in q:
         return (
-            "A normal fasting blood sugar level is between 70 and 99 mg/dL. "
-            "Drink plenty of water, eat balanced meals with fiber, and walk for 15 minutes after eating."
+            "A typical fasting blood sugar reference is 70 to 99 mg/dL, though targets differ for each patient. "
+            "Please share your blood sugar log with your doctor for personalized advice."
         )
     if "sleep" in q or "tired" in q or "stress" in q:
         return (
-            "Adults need 7 to 9 hours of sleep each night. "
-            "Good sleep helps control blood pressure, blood sugar, and daily energy."
+            "Most adults are advised to aim for 7 to 9 hours of sleep per night. "
+            "If you experience persistent fatigue or poor sleep, a doctor can help check for underlying causes."
         )
     if "emergency" in q or "chest" in q or "pain" in q or "dizzy" in q:
         return (
-            "If you feel chest pain, trouble breathing, or severe dizziness, "
-            "please call emergency services or visit the nearest hospital immediately."
+            "If you have chest pain, trouble breathing, severe dizziness, or sudden weakness, "
+            "do not wait—contact emergency services or go to the nearest hospital right away."
         )
     return (
-        "I can help with questions about missed medicines, blood pressure, blood sugar, "
-        "sleep, and healthy daily habits. Always consult a doctor for medical advice."
+        "I can share general information about blood pressure, blood sugar, sleep, and missed doses, "
+        "but I cannot diagnose conditions or predict outcomes. Please consult a qualified doctor for personal medical advice."
     )
 
 
