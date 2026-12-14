@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedPulse AI — SDG 3 Good Health &amp; Well-Being</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          M+
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">MedPulse AI</h1>
+            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
+              UN SDG 3
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Good Health &amp; Well-Being · AI Adherence &amp; Risk Assistant</p>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" id="main-nav">
+        <button data-tab="dashboard" class="nav-btn active px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Dashboard</button>
+        <button data-tab="medications" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Medications</button>
+        <button data-tab="predictor" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">AI Risk Predictor</button>
+        <button data-tab="assistant" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">AI Health Assistant</button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          ML Engine Ready
+        </span>
+      </div>
+    </div>
+    <!-- Mobile Nav -->
+    <div class="md:hidden border-t border-slate-100 px-3 py-2 flex gap-1 overflow-x-auto bg-white">
+      <button data-tab="dashboard" class="nav-btn active px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Dashboard</button>
+      <button data-tab="medications" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Medications</button>
+      <button data-tab="predictor" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">AI Risk Predictor</button>
+      <button data-tab="assistant" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">AI Assistant</button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Today's Adherence</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="kpi-adherence" class="text-3xl font-bold text-emerald-600">--%</span>
+            <span id="kpi-doses" class="text-xs font-medium text-slate-500">-- / -- doses</span>
+          </div>
+          <div class="mt-3 w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div id="kpi-adherence-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Latest Blood Pressure</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="kpi-bp" class="text-3xl font-bold text-slate-900">--/--</span>
+            <span class="text-xs font-medium text-slate-500">mmHg</span>
+          </div>
+          <p id="kpi-bp-note" class="mt-2 text-xs text-emerald-700 font-medium">Target: &lt; 120/80 mmHg</p>
+        </div>
+
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Fasting Glucose</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="kpi-glucose" class="text-3xl font-bold text-slate-900">--</span>
+            <span class="text-xs font-medium text-slate-500">mg/dL</span>
+          </div>
+          <p class="mt-2 text-xs text-slate-500">Normal fasting: 70–99 mg/dL</p>
+        </div>
+
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">AI Health Risk Level</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="kpi-risk-level" class="text-2xl font-bold text-emerald-600">--</span>
+            <span id="kpi-risk-score" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Score --</span>
+          </div>
+          <p id="kpi-streak" class="mt-2 text-xs text-slate-500">Best adherence streak: -- days</p>
+        </div>
+      </div>
+
+      <!-- Charts & Quick Meds -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">7-Day Vitals &amp; Preventive Trend</h2>
+              <p class="text-xs text-slate-500">Systolic Blood Pressure (mmHg) &amp; Fasting Glucose (mg/dL)</p>
+            </div>
+            <button id="btn-open-vital-modal" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
+              + Log Vitals
+            </button>
+          </div>
+          <div class="h-64">
+            <canvas id="vitalsChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-slate-900">Today's Medications</h2>
+            <button data-tab-jump="medications" class="text-xs font-semibold text-emerald-600 hover:underline">Manage →</button>
+          </div>
+          <div id="dashboard-med-list" class="space-y-2.5 flex-1 overflow-y-auto max-h-64 pr-1"></div>
+        </div>
+      </div>
+
+      <!-- AI Insights & Resources -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">AI Risk Drivers &amp; Action Plan</h2>
+          <p class="text-xs text-slate-500 mb-4">Generated by RandomForestClassifier from your latest vitals &amp; adherence</p>
+          <div id="dashboard-drivers" class="space-y-2 mb-4"></div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Recommended Preventive Actions</h3>
+          <ul id="dashboard-actions" class="space-y-1.5 text-sm text-slate-700 list-disc list-inside"></ul>
+        </div>
+
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">SDG 3 Resource Recommendations</h2>
+          <p class="text-xs text-slate-500 mb-4">Evidence-based WHO &amp; UN SDG 3 clinical references</p>
+          <div id="resource-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MEDICATIONS -->
+    <section id="tab-medications" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-1 h-fit">
+          <h2 class="text-base font-bold text-slate-900 mb-1">Add New Medication</h2>
+          <p class="text-xs text-slate-500 mb-4">Schedule a daily prescription or supplement</p>
+          <form id="add-med-form" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Medication Name</label>
+              <input id="med-name" type="text" required placeholder="e.g., Losartan" class="input-field" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Dosage</label>
+                <input id="med-dosage" type="text" required placeholder="e.g., 50 mg" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Schedule Time</label>
+                <input id="med-time" type="text" required placeholder="e.g., 09:00 AM" class="input-field" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select id="med-category" class="input-field">
+                <option value="Cardiovascular">Cardiovascular</option>
+                <option value="Metabolic">Metabolic</option>
+                <option value="Cholesterol">Cholesterol</option>
+                <option value="Supplement">Supplement</option>
+                <option value="General">General</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Instructions</label>
+              <input id="med-instructions" type="text" placeholder="e.g., Take after breakfast" class="input-field" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
+              + Add to Schedule
+            </button>
+          </form>
+        </div>
+
+        <div class="card p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Medication Schedule &amp; Adherence Tracker</h2>
+              <p class="text-xs text-slate-500">Mark doses as Taken or Missed to update your AI adherence score</p>
+            </div>
+          </div>
+          <div id="medications-full-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI RISK PREDICTOR -->
+    <section id="tab-predictor" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">ML Health &amp; Adherence Risk Predictor</h2>
+          <p class="text-xs text-slate-500 mb-4">Powered by scikit-learn RandomForestClassifier trained on clinical vitals &amp; adherence patterns</p>
+          <form id="risk-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Age (years)</label>
+              <input id="pred-age" type="number" value="52" min="18" max="110" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Adherence Rate (%)</label>
+              <input id="pred-adherence" type="number" value="72" min="0" max="100" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Systolic BP (mmHg)</label>
+              <input id="pred-sbp" type="number" value="142" min="70" max="240" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Diastolic BP (mmHg)</label>
+              <input id="pred-dbp" type="number" value="91" min="40" max="140" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Fasting Glucose (mg/dL)</label>
+              <input id="pred-glucose" type="number" value="132" min="50" max="400" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Resting Heart Rate (bpm)</label>
+              <input id="pred-hr" type="number" value="84" min="40" max="180" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Sleep Hours / Night</label>
+              <input id="pred-sleep" type="number" step="0.5" value="5.5" min="2" max="14" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Missed Doses (Last 7 Days)</label>
+              <input id="pred-missed" type="number" value="3" min="0" max="21" class="input-field" />
+            </div>
+            <div class="sm:col-span-2 pt-2">
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
+                Run AI Risk Analysis
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card p-5 flex flex-col justify-between" id="risk-result-panel">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-bold text-slate-900">Prediction Output</h2>
+              <span id="pred-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Ready</span>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 mb-4">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs font-semibold uppercase text-slate-500">Composite Risk Score</span>
+                <span id="pred-score-num" class="text-3xl font-bold text-slate-900">-- / 100</span>
+              </div>
+              <div class="mt-3 space-y-2 text-xs">
+                <div>
+                  <div class="flex justify-between mb-1"><span>Low Risk Probability</span><span id="prob-low">0%</span></div>
+                  <div class="w-full bg-slate-200 h-1.5 rounded-full"><div id="bar-low" class="bg-emerald-500 h-1.5 rounded-full" style="width:0%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span>Moderate Risk Probability</span><span id="prob-mod">0%</span></div>
+                  <div class="w-full bg-slate-200 h-1.5 rounded-full"><div id="bar-mod" class="bg-amber-500 h-1.5 rounded-full" style="width:0%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span>High Risk Probability</span><span id="prob-high">0%</span></div>
+                  <div class="w-full bg-slate-200 h-1.5 rounded-full"><div id="bar-high" class="bg-rose-500 h-1.5 rounded-full" style="width:0%"></div></div>
+                </div>
+              </div>
+            </div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Explainable Risk Drivers</h3>
+            <div id="pred-drivers" class="space-y-2 mb-4"></div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Personalized Action Plan</h3>
+            <ul id="pred-actions" class="space-y-1 text-sm text-slate-700 list-disc list-inside"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AI HEALTH ASSISTANT -->
+    <section id="tab-assistant" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2 flex flex-col h-[540px]">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">MedPulse AI Health Assistant</h2>
+              <p class="text-xs text-slate-500">NLP-powered medication &amp; preventive care guidance (context-aware)</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">TF-IDF + Clinical KB</span>
+          </div>
+
+          <div id="chat-messages" class="flex-1 overflow-y-auto py-4 space-y-3 pr-1">
+            <div class="flex justify-start">
+              <div class="max-w-[85%] rounded-2xl rounded-tl-none bg-slate-100 px-4 py-3 text-sm text-slate-800">
+                Hello! I'm <strong>MedPulse AI</strong>. Ask me about missed medication doses, blood pressure targets, blood glucose management, pill timing, or SDG 3 preventive habits.
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex flex-wrap gap-1.5">
+              <button class="quick-q px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium transition">What if I miss a dose?</button>
+              <button class="quick-q px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium transition">How to manage high blood pressure?</button>
+              <button class="quick-q px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium transition">How to space multiple pills?</button>
+              <button class="quick-q px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium transition">When to seek emergency care?</button>
+            </div>
+            <form id="chat-form" class="flex gap-2">
+              <input id="chat-input" type="text" required placeholder="Ask a health or medication question..." class="input-field flex-1" />
+              <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
+                Send
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card p-5 space-y-4 h-fit">
+          <h2 class="text-base font-bold text-slate-900">Safety &amp; SDG 3 Alignment</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            MedPulse AI supports <strong>UN SDG Target 3.4</strong> (reducing premature mortality from non-communicable diseases) and <strong>Target 3.8</strong> (access to quality essential healthcare guidance).
+          </p>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+            <strong>Medical Disclaimer:</strong> This prototype provides educational preventive guidance and adherence support. It is not a substitute for professional medical diagnosis or emergency care.
+          </div>
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Recommended Reading</h3>
+            <div id="assistant-resources" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Log Vitals Modal -->
+  <div id="vital-modal" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Log Daily Vitals</h3>
+        <button id="close-vital-modal" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <form id="vital-form" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Systolic BP</label>
+            <input id="v-sbp" type="number" required value="124" class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Diastolic BP</label>
+            <input id="v-dbp" type="number" required value="80" class="input-field" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Fasting Glucose</label>
+            <input id="v-glu" type="number" required value="101" class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Resting HR (bpm)</label>
+            <input id="v-hr" type="number" required value="72" class="input-field" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Sleep Hours</label>
+          <input id="v-sleep" type="number" step="0.5" required value="7.5" class="input-field" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
+          Save Vitals Reading
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <span>MedPulse AI · AI Capstone Project for UN SDG 3 (Good Health &amp; Well-Being)</span>
+      <span>Built with FastAPI, scikit-learn, TF-IDF NLP &amp; SQLite</span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
