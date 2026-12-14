@@ -1,5 +1,6 @@
-"""Capture live screenshots of MedPulse AI using headless Chrome DevTools Protocol."""
+"""Capture live screenshots of the simple SDG 3 Health Assistant."""
 
+import asyncio
 import base64
 import json
 import subprocess
@@ -8,17 +9,16 @@ import urllib.request
 from pathlib import Path
 
 import websockets
-import asyncio
 
 CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 OUT_DIR = Path(__file__).parent / "screenshots"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 PAGES = [
-    ("01_dashboard.png", "http://127.0.0.1:8011/"),
-    ("02_medications.png", "http://127.0.0.1:8011/?tab=medications"),
-    ("03_risk_predictor.png", "http://127.0.0.1:8011/?tab=predictor"),
-    ("04_ai_assistant.png", "http://127.0.0.1:8011/?tab=assistant&demo=1"),
+    ("01_dashboard.png", "http://127.0.0.1:5000/"),
+    ("02_medicines.png", "http://127.0.0.1:5000/?tab=medicines"),
+    ("03_health_check.png", "http://127.0.0.1:5000/?tab=health"),
+    ("04_ai_assistant.png", "http://127.0.0.1:5000/?tab=assistant&demo=1"),
 ]
 
 
@@ -35,32 +35,30 @@ async def capture_all():
             msg_id += 1
             await ws.send(json.dumps({"id": cid, "method": method, "params": params or {}}))
             while True:
-                raw = await ws.recv()
-                data = json.loads(raw)
+                data = json.loads(await ws.recv())
                 if data.get("id") == cid:
                     return data.get("result", {})
 
         await cdp("Page.enable")
         await cdp("Emulation.setDeviceMetricsOverride", {
-            "width": 1400,
-            "height": 920,
+            "width": 1280,
+            "height": 840,
             "deviceScaleFactor": 1,
             "mobile": False,
         })
 
         for filename, url in PAGES:
             await cdp("Page.navigate", {"url": url})
-            await asyncio.sleep(3.0)
+            await asyncio.sleep(1.5)
             res = await cdp("Page.captureScreenshot", {"format": "png"})
             img_bytes = base64.b64decode(res["data"])
-            out_path = OUT_DIR / filename
-            out_path.write_bytes(img_bytes)
+            (OUT_DIR / filename).write_bytes(img_bytes)
             print(f"Saved {filename} ({len(img_bytes)} bytes)")
 
 
 def main():
     srv = subprocess.Popen(
-        ["python", "-m", "uvicorn", "app:app", "--host", "127.0.0.1", "--port", "8011"],
+        ["python", "app.py"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -68,10 +66,10 @@ def main():
     try:
         for _ in range(30):
             try:
-                if urllib.request.urlopen("http://127.0.0.1:8011/api/health", timeout=1).status == 200:
+                if urllib.request.urlopen("http://127.0.0.1:5000/api/data", timeout=1).status == 200:
                     break
             except Exception:
-                time.sleep(0.5)
+                time.sleep(0.3)
 
         user_data = Path(__file__).parent / ".chrome_tmp"
         user_data.mkdir(exist_ok=True)

@@ -1,8 +1,7 @@
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
-*.db
+data.json
 .env
 .venv/
 venv/
