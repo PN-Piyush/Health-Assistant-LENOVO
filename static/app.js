@@ -69,18 +69,26 @@ async function loadAll() {
 }
 
 window.toggleMed = async (id) => {
-  await fetch(`/api/medications/${id}/toggle`, { method: "POST" });
+  const res = await fetch(`/api/medications/${id}/toggle`, { method: "POST" });
+  const result = await res.json();
+  if (result.message) {
+    document.getElementById("med-feedback").textContent = result.message;
+  }
   await loadAll();
 };
 
 window.deleteMed = async (id) => {
-  await fetch(`/api/medications/${id}`, { method: "DELETE" });
+  const res = await fetch(`/api/medications/${id}`, { method: "DELETE" });
+  const result = await res.json();
+  if (result.message) {
+    document.getElementById("med-feedback").textContent = result.message;
+  }
   await loadAll();
 };
 
 document.getElementById("med-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  await fetch("/api/medications", {
+  const res = await fetch("/api/medications", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -89,11 +97,12 @@ document.getElementById("med-form").addEventListener("submit", async (e) => {
       time: document.getElementById("med-time").value,
     }),
   });
+  const result = await res.json();
+  if (result.message) {
+    document.getElementById("med-feedback").textContent = result.message;
+  }
   e.target.reset();
   await loadAll();
-  const msg = document.getElementById("health-saved-msg");
-  msg.classList.remove("hidden");
-  setTimeout(() => msg.classList.add("hidden"), 2500);
 });
 
 document.getElementById("health-form").addEventListener("submit", async (e) => {

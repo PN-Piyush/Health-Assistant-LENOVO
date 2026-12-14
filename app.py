@@ -38,8 +38,29 @@ def save_data(data):
     DATA_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
-def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adherence_pct):
-    """Clinical observation summary based on recorded parameters (not a formal diagnosis)."""
+MEDICINE_INFO = {
+    "metformin": "commonly prescribed to support blood glucose regulation",
+    "amlodipine": "commonly prescribed to help manage blood pressure",
+    "losartan": "commonly prescribed for blood pressure and cardiovascular support",
+    "atorvastatin": "commonly prescribed to help manage cholesterol and lipid levels",
+    "insulin": "used to regulate blood glucose levels; timing is clinically important",
+    "aspirin": "commonly used for cardiovascular or antiplatelet support",
+    "vitamin d": "commonly used to support bone health and vitamin D levels",
+    "paracetamol": "commonly used for temporary relief of fever or mild pain",
+}
+
+
+def get_medicine_note(name):
+    """Return a cautious clinical description for a known medicine, or a general note."""
+    lower = name.lower()
+    for key, desc in MEDICINE_INFO.items():
+        if key in lower:
+            return desc
+    return "part of your recorded regimen; follow your physician's specific instructions"
+
+
+def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adherence_pct, medications):
+    """Clinical observation summary based on recorded parameters and specific medicines."""
     tips = []
     score = 0
 
@@ -61,9 +82,18 @@ def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adher
         score += 1
         tips.append("Sleep duration is below 6 hours. Persistent sleep insufficiency should be discussed during a clinical consultation.")
 
-    if adherence_pct < 75:
-        score += 2
-        tips.append("Medication adherence is below 75%. Maintain your prescribed regimen and consult your physician or pharmacist regarding any barriers.")
+    pending_meds = [m for m in medications if not m["taken"]]
+    taken_meds = [m for m in medications if m["taken"]]
+
+    if pending_meds:
+        if adherence_pct < 75:
+            score += 2
+        for m in pending_meds[:2]:
+            note = get_medicine_note(m["name"])
+            tips.append(f"{m['name']} ({m['dose']}) is currently Pending — {note}. Discuss any missed doses with your physician.")
+    elif taken_meds:
+        names = ", ".join(m["name"] for m in taken_meds[:3])
+        tips.append(f"All scheduled doses ({names}) are marked Taken. Continue monitoring your clinical response with your physician.")
 
     if score >= 4:
         level = "Clinical Evaluation Recommended"
@@ -128,7 +158,7 @@ def get_all_data():
     adherence = round((taken_count / len(meds)) * 100) if meds else 100
     h = data["health"]
     risk = check_health_risk(
-        h["systolic_bp"], h["diastolic_bp"], h["blood_sugar"], h["sleep_hours"], adherence
+        h["systolic_bp"], h["diastolic_bp"], h["blood_sugar"], h["sleep_hours"], adherence, meds
     )
     return jsonify({
         "medications": meds,
@@ -153,26 +183,39 @@ def add_medication():
         "taken": False,
     })
     save_data(data)
-    return jsonify({"ok": True})
+    note = get_medicine_note(body["name"])
+    return jsonify({
+        "ok": True,
+        "message": f"Added {body['name']} ({body['dose']}), {note}. Confirm dosing with your physician.",
+    })
 
 
 @app.route("/api/medications/<int:med_id>/toggle", methods=["POST"])
 def toggle_medication(med_id):
     data = load_data()
+    msg = "Updated medication status."
     for m in data["medications"]:
         if m["id"] == med_id:
             m["taken"] = not m["taken"]
+            note = get_medicine_note(m["name"])
+            state = "Taken" if m["taken"] else "Pending"
+            msg = f"{m['name']} ({m['dose']}) marked {state} — {note}."
             break
     save_data(data)
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "message": msg})
 
 
 @app.route("/api/medications/<int:med_id>", methods=["DELETE"])
 def delete_medication(med_id):
     data = load_data()
+    removed = next((m for m in data["medications"] if m["id"] == med_id), None)
     data["medications"] = [m for m in data["medications"] if m["id"] != med_id]
     save_data(data)
-    return jsonify({"ok": True})
+    msg = (
+        f"Removed {removed['name']} ({removed['dose']}). Consult your physician before discontinuing any prescribed therapy."
+        if removed else "Medication removed."
+    )
+    return jsonify({"ok": True, "message": msg})
 
 
 @app.route("/api/health-check", methods=["POST"])
