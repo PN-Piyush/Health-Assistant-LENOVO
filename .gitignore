@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 data.json
+health.db
 .env
 .venv/
 venv/

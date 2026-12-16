@@ -1,41 +1,227 @@
-"""
-Simple AI Health Assistant for SDG 3: Good Health and Well-Being.
-Beginner-friendly Flask application with medication reminders,
-simple health check, and a keyword-based AI health chatbot.
-"""
-
 import json
+import os
+import sqlite3
+from datetime import datetime, timedelta
 from pathlib import Path
+
+from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
+from google import genai
+from google.genai import types
+
+load_dotenv()
 
 app = Flask(__name__, static_folder="static")
-DATA_FILE = Path(__file__).parent / "data.json"
+DEFAULT_DB = Path(__file__).parent / "health.db"
+app.config["DB_PATH"] = str(DEFAULT_DB)
+
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
+
+EMERGENCY_KEYWORDS = [
+    "chest pain",
+    "trouble breathing",
+    "difficulty breathing",
+    "shortness of breath",
+    "severe dizziness",
+    "sudden weakness",
+    "stroke",
+    "fainting",
+    "unconscious",
+    "confusion",
+    "slurred speech",
+    "facial drooping",
+    "emergency",
+]
+
+EMERGENCY_REPLY = (
+    "If you or someone nearby has chest pain, trouble breathing, severe dizziness, "
+    "sudden weakness, stroke symptoms, or confusion with very high/low blood sugar, "
+    "contact local emergency services or go to the nearest hospital immediately."
+)
+
+SYSTEM_INSTRUCTION = (
+    "You are a general health-information assistant for a medicine and vitals tracker. "
+    "You must NOT diagnose, prescribe, or change doses. "
+    "Always recommend consulting a doctor or pharmacist for personal medical decisions. "
+    "For emergency signs (chest pain, trouble breathing, severe dizziness, sudden weakness, "
+    "stroke symptoms, very high or low blood sugar with confusion), tell the user to contact "
+    "emergency services immediately. "
+    "Keep answers under 120 words, in simple, clear language. "
+    "If the user asks about non-health topics, politely refuse and guide them back to health questions."
+)
 
 
-def load_data():
-    """Load medications and vitals from a simple JSON file."""
-    if DATA_FILE.exists():
-        return json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    default_data = {
-        "medications": [
-            {"id": 1, "name": "Metformin", "dose": "500 mg", "time": "08:00 AM", "taken": True},
-            {"id": 2, "name": "Amlodipine", "dose": "5 mg", "time": "09:00 AM", "taken": True},
-            {"id": 3, "name": "Atorvastatin", "dose": "20 mg", "time": "09:00 PM", "taken": False},
-            {"id": 4, "name": "Vitamin D", "dose": "1000 IU", "time": "01:00 PM", "taken": False},
-        ],
-        "health": {
-            "systolic_bp": 124,
-            "diastolic_bp": 80,
-            "blood_sugar": 102,
-            "sleep_hours": 7.5,
-        },
+def get_db():
+    conn = sqlite3.connect(app.config["DB_PATH"])
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS medications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            dose TEXT NOT NULL,
+            time TEXT NOT NULL,
+            taken INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS vitals_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            recorded_at TEXT NOT NULL,
+            systolic_bp INTEGER NOT NULL,
+            diastolic_bp INTEGER NOT NULL,
+            blood_sugar INTEGER NOT NULL,
+            sleep_hours REAL NOT NULL
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS adherence_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            recorded_at TEXT NOT NULL,
+            taken_count INTEGER NOT NULL,
+            total_count INTEGER NOT NULL,
+            adherence_pct INTEGER NOT NULL
+        )
+    """)
+
+    med_count = cur.execute("SELECT COUNT(*) FROM medications").fetchone()[0]
+    legacy_json = Path(__file__).parent / "data.json"
+    legacy_data = None
+    if legacy_json.exists():
+        try:
+            legacy_data = json.loads(legacy_json.read_text(encoding="utf-8"))
+        except Exception:
+            legacy_data = None
+
+    if med_count == 0:
+        if legacy_data and legacy_data.get("medications"):
+            meds_to_seed = [
+                (m["name"], m["dose"], m["time"], 1 if m.get("taken") else 0)
+                for m in legacy_data["medications"]
+            ]
+        else:
+            meds_to_seed = [
+                ("Metformin", "500 mg", "08:00 AM", 1),
+                ("Amlodipine", "5 mg", "09:00 AM", 1),
+                ("Atorvastatin", "20 mg", "09:00 PM", 0),
+                ("Vitamin D", "1000 IU", "01:00 PM", 0),
+            ]
+        cur.executemany(
+            "INSERT INTO medications (name, dose, time, taken) VALUES (?, ?, ?, ?)",
+            meds_to_seed,
+        )
+
+    vitals_count = cur.execute("SELECT COUNT(*) FROM vitals_history").fetchone()[0]
+    today = datetime.now().date()
+    if vitals_count == 0:
+        sample_vitals = [
+            (132, 85, 116, 6.5),
+            (130, 84, 114, 6.8),
+            (129, 83, 111, 7.0),
+            (131, 84, 113, 6.5),
+            (128, 82, 109, 7.2),
+            (127, 82, 108, 7.0),
+            (126, 81, 106, 7.4),
+            (128, 82, 107, 6.9),
+            (125, 81, 104, 7.5),
+            (126, 80, 105, 7.3),
+            (124, 80, 103, 7.6),
+            (125, 81, 104, 7.2),
+            (123, 79, 101, 7.8),
+        ]
+        for idx, (sbp, dbp, sugar, slp) in enumerate(sample_vitals):
+            day_str = (today - timedelta(days=13 - idx)).strftime("%Y-%m-%d")
+            cur.execute(
+                "INSERT INTO vitals_history (recorded_at, systolic_bp, diastolic_bp, blood_sugar, sleep_hours) VALUES (?, ?, ?, ?, ?)",
+                (day_str, sbp, dbp, sugar, slp),
+            )
+
+        h = (legacy_data or {}).get("health", {})
+        cur.execute(
+            "INSERT INTO vitals_history (recorded_at, systolic_bp, diastolic_bp, blood_sugar, sleep_hours) VALUES (?, ?, ?, ?, ?)",
+            (
+                today.strftime("%Y-%m-%d"),
+                int(h.get("systolic_bp", 124)),
+                int(h.get("diastolic_bp", 80)),
+                int(h.get("blood_sugar", 102)),
+                float(h.get("sleep_hours", 7.5)),
+            ),
+        )
+
+    adh_count = cur.execute("SELECT COUNT(*) FROM adherence_history").fetchone()[0]
+    if adh_count == 0:
+        sample_taken = [2, 3, 2, 3, 3, 4, 3, 3, 4, 3, 4, 3, 4]
+        for idx, taken_val in enumerate(sample_taken):
+            day_str = (today - timedelta(days=13 - idx)).strftime("%Y-%m-%d")
+            pct = round((taken_val / 4) * 100)
+            cur.execute(
+                "INSERT INTO adherence_history (recorded_at, taken_count, total_count, adherence_pct) VALUES (?, ?, ?, ?)",
+                (day_str, taken_val, 4, pct),
+            )
+
+        rows = cur.execute("SELECT taken FROM medications").fetchall()
+        t_cnt = sum(1 for r in rows if r["taken"])
+        tot_cnt = len(rows)
+        pct = round((t_cnt / tot_cnt) * 100) if tot_cnt else 100
+        cur.execute(
+            "INSERT INTO adherence_history (recorded_at, taken_count, total_count, adherence_pct) VALUES (?, ?, ?, ?)",
+            (today.strftime("%Y-%m-%d"), t_cnt, tot_cnt, pct),
+        )
+
+    conn.commit()
+    conn.close()
+
+
+def record_today_adherence(conn):
+    rows = conn.execute("SELECT taken FROM medications").fetchall()
+    taken_count = sum(1 for r in rows if r["taken"])
+    total_count = len(rows)
+    adherence_pct = round((taken_count / total_count) * 100) if total_count else 100
+    today_str = datetime.now().strftime("%Y-%m-%d")
+
+    existing = conn.execute(
+        "SELECT id FROM adherence_history WHERE recorded_at = ?", (today_str,)
+    ).fetchone()
+    if existing:
+        conn.execute(
+            "UPDATE adherence_history SET taken_count = ?, total_count = ?, adherence_pct = ? WHERE id = ?",
+            (taken_count, total_count, adherence_pct, existing["id"]),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO adherence_history (recorded_at, taken_count, total_count, adherence_pct) VALUES (?, ?, ?, ?)",
+            (today_str, taken_count, total_count, adherence_pct),
+        )
+
+
+def fetch_current_state():
+    init_db()
+    conn = get_db()
+    med_rows = conn.execute("SELECT id, name, dose, time, taken FROM medications ORDER BY id ASC").fetchall()
+    medications = [
+        {"id": r["id"], "name": r["name"], "dose": r["dose"], "time": r["time"], "taken": bool(r["taken"])}
+        for r in med_rows
+    ]
+    latest_v = conn.execute(
+        "SELECT systolic_bp, diastolic_bp, blood_sugar, sleep_hours FROM vitals_history ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    conn.close()
+
+    health = {
+        "systolic_bp": latest_v["systolic_bp"] if latest_v else 124,
+        "diastolic_bp": latest_v["diastolic_bp"] if latest_v else 80,
+        "blood_sugar": latest_v["blood_sugar"] if latest_v else 102,
+        "sleep_hours": latest_v["sleep_hours"] if latest_v else 7.5,
     }
-    save_data(default_data)
-    return default_data
-
-
-def save_data(data):
-    DATA_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return medications, health
 
 
 MEDICINE_INFO = {
@@ -51,7 +237,6 @@ MEDICINE_INFO = {
 
 
 def get_medicine_note(name):
-    """Return a cautious clinical description for a known medicine, or a general note."""
     lower = name.lower()
     for key, desc in MEDICINE_INFO.items():
         if key in lower:
@@ -60,7 +245,6 @@ def get_medicine_note(name):
 
 
 def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adherence_pct, medications):
-    """Clinical observation summary based on recorded parameters and specific medicines."""
     tips = []
     score = 0
 
@@ -110,10 +294,16 @@ def check_health_risk(systolic_bp, diastolic_bp, blood_sugar, sleep_hours, adher
     return {"level": level, "tips": tips}
 
 
+def is_emergency(question):
+    q = question.lower()
+    return any(kw in q for kw in EMERGENCY_KEYWORDS)
+
+
 def get_ai_reply(question):
-    """Simple keyword-based health information assistant (not a medical diagnosis)."""
     q = question.lower().strip()
 
+    if is_emergency(q):
+        return EMERGENCY_REPLY
     if "miss" in q or "forgot" in q or "skip" in q:
         return (
             "General guidance for a missed dose is often to take it when remembered unless the next dose is soon, "
@@ -134,15 +324,51 @@ def get_ai_reply(question):
             "Most adults are advised to aim for 7 to 9 hours of sleep per night. "
             "If you experience persistent fatigue or poor sleep, a doctor can help check for underlying causes."
         )
-    if "emergency" in q or "chest" in q or "pain" in q or "dizzy" in q:
-        return (
-            "If you have chest pain, trouble breathing, severe dizziness, or sudden weakness, "
-            "do not wait—contact emergency services or go to the nearest hospital right away."
-        )
     return (
         "I can share general information about blood pressure, blood sugar, sleep, and missed doses, "
         "but I cannot diagnose conditions or predict outcomes. Please consult a qualified doctor for personal medical advice."
     )
+
+
+def ask_gemini_with_context(question, medications, adherence, health):
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key or api_key == "your_key_here":
+        return None
+
+    model_name = os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
+    meds_summary = ", ".join(
+        f"{m['name']} ({m['dose']} at {m['time']}): {'Taken' if m['taken'] else 'Pending'}"
+        for m in medications
+    ) or "No medicines listed"
+
+    prompt = (
+        f"User's current tracker context:\n"
+        f"- Medicines: {meds_summary}\n"
+        f"- Adherence today: {adherence}%\n"
+        f"- Latest Blood Pressure: {health['systolic_bp']}/{health['diastolic_bp']} mmHg\n"
+        f"- Latest Fasting Blood Sugar: {health['blood_sugar']} mg/dL\n"
+        f"- Sleep: {health['sleep_hours']} hours\n\n"
+        f"User question: {question}"
+    )
+
+    try:
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=10000),
+        )
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                max_output_tokens=200,
+                temperature=0.3,
+            ),
+        )
+        text = (response.text or "").strip()
+        return text if text else None
+    except Exception:
+        return None
 
 
 @app.route("/")
@@ -152,11 +378,9 @@ def home():
 
 @app.route("/api/data", methods=["GET"])
 def get_all_data():
-    data = load_data()
-    meds = data["medications"]
+    meds, h = fetch_current_state()
     taken_count = sum(1 for m in meds if m["taken"])
     adherence = round((taken_count / len(meds)) * 100) if meds else 100
-    h = data["health"]
     risk = check_health_risk(
         h["systolic_bp"], h["diastolic_bp"], h["blood_sugar"], h["sleep_hours"], adherence, meds
     )
@@ -170,19 +394,39 @@ def get_all_data():
     })
 
 
+@app.route("/api/history", methods=["GET"])
+def get_history():
+    init_db()
+    conn = get_db()
+    v_rows = conn.execute(
+        "SELECT recorded_at, systolic_bp, diastolic_bp, blood_sugar, sleep_hours "
+        "FROM vitals_history ORDER BY id DESC LIMIT 14"
+    ).fetchall()
+    a_rows = conn.execute(
+        "SELECT recorded_at, taken_count, total_count, adherence_pct "
+        "FROM adherence_history ORDER BY id DESC LIMIT 14"
+    ).fetchall()
+    conn.close()
+
+    return jsonify({
+        "vitals_history": [dict(r) for r in reversed(v_rows)],
+        "adherence_history": [dict(r) for r in reversed(a_rows)],
+    })
+
+
 @app.route("/api/medications", methods=["POST"])
 def add_medication():
     body = request.get_json()
-    data = load_data()
-    new_id = max((m["id"] for m in data["medications"]), default=0) + 1
-    data["medications"].append({
-        "id": new_id,
-        "name": body["name"],
-        "dose": body["dose"],
-        "time": body["time"],
-        "taken": False,
-    })
-    save_data(data)
+    init_db()
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO medications (name, dose, time, taken) VALUES (?, ?, ?, 0)",
+        (body["name"], body["dose"], body["time"]),
+    )
+    record_today_adherence(conn)
+    conn.commit()
+    conn.close()
+
     note = get_medicine_note(body["name"])
     return jsonify({
         "ok": True,
@@ -192,25 +436,36 @@ def add_medication():
 
 @app.route("/api/medications/<int:med_id>/toggle", methods=["POST"])
 def toggle_medication(med_id):
-    data = load_data()
+    init_db()
+    conn = get_db()
+    row = conn.execute(
+        "SELECT id, name, dose, taken FROM medications WHERE id = ?", (med_id,)
+    ).fetchone()
     msg = "Updated medication status."
-    for m in data["medications"]:
-        if m["id"] == med_id:
-            m["taken"] = not m["taken"]
-            note = get_medicine_note(m["name"])
-            state = "Taken" if m["taken"] else "Pending"
-            msg = f"{m['name']} ({m['dose']}) marked {state} — {note}."
-            break
-    save_data(data)
+    if row:
+        new_taken = 0 if row["taken"] else 1
+        conn.execute("UPDATE medications SET taken = ? WHERE id = ?", (new_taken, med_id))
+        note = get_medicine_note(row["name"])
+        state = "Taken" if new_taken else "Pending"
+        msg = f"{row['name']} ({row['dose']}) marked {state} — {note}."
+        record_today_adherence(conn)
+        conn.commit()
+    conn.close()
     return jsonify({"ok": True, "message": msg})
 
 
 @app.route("/api/medications/<int:med_id>", methods=["DELETE"])
 def delete_medication(med_id):
-    data = load_data()
-    removed = next((m for m in data["medications"] if m["id"] == med_id), None)
-    data["medications"] = [m for m in data["medications"] if m["id"] != med_id]
-    save_data(data)
+    init_db()
+    conn = get_db()
+    removed = conn.execute(
+        "SELECT name, dose FROM medications WHERE id = ?", (med_id,)
+    ).fetchone()
+    conn.execute("DELETE FROM medications WHERE id = ?", (med_id,))
+    record_today_adherence(conn)
+    conn.commit()
+    conn.close()
+
     msg = (
         f"Removed {removed['name']} ({removed['dose']}). Consult your physician before discontinuing any prescribed therapy."
         if removed else "Medication removed."
@@ -221,23 +476,42 @@ def delete_medication(med_id):
 @app.route("/api/health-check", methods=["POST"])
 def update_health_check():
     body = request.get_json()
-    data = load_data()
-    data["health"] = {
-        "systolic_bp": int(body["systolic_bp"]),
-        "diastolic_bp": int(body["diastolic_bp"]),
-        "blood_sugar": int(body["blood_sugar"]),
-        "sleep_hours": float(body["sleep_hours"]),
-    }
-    save_data(data)
+    init_db()
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO vitals_history (recorded_at, systolic_bp, diastolic_bp, blood_sugar, sleep_hours) VALUES (?, ?, ?, ?, ?)",
+        (
+            datetime.now().strftime("%Y-%m-%d %H:%M"),
+            int(body["systolic_bp"]),
+            int(body["diastolic_bp"]),
+            int(body["blood_sugar"]),
+            float(body["sleep_hours"]),
+        ),
+    )
+    conn.commit()
+    conn.close()
     return jsonify({"ok": True})
 
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
-    body = request.get_json()
-    reply = get_ai_reply(body.get("question", ""))
-    return jsonify({"reply": reply})
+    body = request.get_json() or {}
+    question = body.get("question", "").strip()
+
+    if is_emergency(question):
+        return jsonify({"reply": EMERGENCY_REPLY, "source": "fallback"})
+
+    meds, health = fetch_current_state()
+    taken_count = sum(1 for m in meds if m["taken"])
+    adherence = round((taken_count / len(meds)) * 100) if meds else 100
+
+    gemini_reply = ask_gemini_with_context(question, meds, adherence, health)
+    if gemini_reply:
+        return jsonify({"reply": gemini_reply, "source": "gemini"})
+
+    return jsonify({"reply": get_ai_reply(question), "source": "fallback"})
 
 
 if __name__ == "__main__":
+    init_db()
     app.run(host="127.0.0.1", port=5000, debug=False)

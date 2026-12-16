@@ -413,3 +413,28 @@ input {
 .chat-form input {
   flex: 1;
 }
+
+.chart-wrap {
+  position: relative;
+  height: 230px;
+  width: 100%;
+}
+
+.msg-source {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 6px;
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .tab-btn {
+    padding: 7px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}

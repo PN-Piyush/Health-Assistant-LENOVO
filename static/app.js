@@ -1,9 +1,17 @@
+let bpChart = null;
+let sugarChart = null;
+let adherenceChart = null;
+let sleepChart = null;
+
 function switchTab(name) {
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
   document.getElementById(`tab-${name}`).classList.remove("hidden");
   document.querySelectorAll(".tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === name);
   });
+  if (name === "trends") {
+    loadTrends();
+  }
 }
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -118,10 +126,126 @@ document.getElementById("health-form").addEventListener("submit", async (e) => {
     }),
   });
   await loadAll();
+  await loadTrends();
   const msg = document.getElementById("health-saved-msg");
   msg.classList.remove("hidden");
   setTimeout(() => msg.classList.add("hidden"), 2500);
 });
+
+async function loadTrends() {
+  if (typeof Chart === "undefined") return;
+  const res = await fetch("/api/history");
+  const hist = await res.json();
+  const vList = hist.vitals_history || [];
+  const aList = hist.adherence_history || [];
+
+  const vLabels = vList.map((v) => v.recorded_at.slice(5));
+  const aLabels = aList.map((a) => a.recorded_at.slice(5));
+
+  if (bpChart) bpChart.destroy();
+  bpChart = new Chart(document.getElementById("bpChart"), {
+    type: "line",
+    data: {
+      labels: vLabels,
+      datasets: [
+        {
+          label: "Systolic (mmHg)",
+          data: vList.map((v) => v.systolic_bp),
+          borderColor: "#2e8b57",
+          backgroundColor: "rgba(46, 139, 87, 0.12)",
+          tension: 0.3,
+          fill: false,
+        },
+        {
+          label: "Diastolic (mmHg)",
+          data: vList.map((v) => v.diastolic_bp),
+          borderColor: "#0d9488",
+          backgroundColor: "rgba(13, 148, 136, 0.12)",
+          tension: 0.3,
+          fill: false,
+        },
+      ],
+    },
+    options: { responsive: true, maintainAspectRatio: false },
+  });
+
+  if (sugarChart) sugarChart.destroy();
+  sugarChart = new Chart(document.getElementById("sugarChart"), {
+    type: "line",
+    data: {
+      labels: vLabels,
+      datasets: [
+        {
+          label: "Fasting Sugar (mg/dL)",
+          data: vList.map((v) => v.blood_sugar),
+          borderColor: "#2e8b57",
+          backgroundColor: "rgba(46, 139, 87, 0.14)",
+          tension: 0.3,
+          fill: true,
+        },
+        {
+          label: "100 mg/dL threshold",
+          data: vLabels.map(() => 100),
+          borderColor: "#d97706",
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false,
+        },
+        {
+          label: "126 mg/dL threshold",
+          data: vLabels.map(() => 126),
+          borderColor: "#dc2626",
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false,
+        },
+      ],
+    },
+    options: { responsive: true, maintainAspectRatio: false },
+  });
+
+  if (adherenceChart) adherenceChart.destroy();
+  adherenceChart = new Chart(document.getElementById("adherenceChart"), {
+    type: "bar",
+    data: {
+      labels: aLabels,
+      datasets: [
+        {
+          label: "Adherence (%)",
+          data: aList.map((a) => a.adherence_pct),
+          backgroundColor: "#2e8b57",
+          borderRadius: 5,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100 } },
+    },
+  });
+
+  if (sleepChart) sleepChart.destroy();
+  sleepChart = new Chart(document.getElementById("sleepChart"), {
+    type: "bar",
+    data: {
+      labels: vLabels,
+      datasets: [
+        {
+          label: "Sleep (hours)",
+          data: vList.map((v) => v.sleep_hours),
+          backgroundColor: "#16a34a",
+          borderRadius: 5,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, suggestedMax: 10 } },
+    },
+  });
+}
 
 async function askAssistant(question) {
   const box = document.getElementById("chat-box");
@@ -132,7 +256,8 @@ async function askAssistant(question) {
     body: JSON.stringify({ question }),
   });
   const data = await res.json();
-  box.innerHTML += `<div class="msg bot">${data.reply}</div>`;
+  const sourceLabel = data.source === "gemini" ? "AI (Gemini)" : "Basic mode";
+  box.innerHTML += `<div class="msg bot">${data.reply}<span class="msg-source">${sourceLabel}</span></div>`;
   box.scrollTop = box.scrollHeight;
 }
 
@@ -150,6 +275,7 @@ document.querySelectorAll(".quick-btn").forEach((btn) => {
 });
 
 loadAll();
+loadTrends();
 
 const params = new URLSearchParams(window.location.search);
 const tab = params.get("tab");
