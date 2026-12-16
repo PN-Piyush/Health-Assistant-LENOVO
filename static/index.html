@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Good Health &amp; Well-Being</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div>
+          <h1>Daily Health &amp; Medicine Assistant</h1>
+          <p>Good Health and Well-Being</p>
+        </div>
+      </div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+        <button class="tab-btn" data-tab="medicines">Medicines</button>
+        <button class="tab-btn" data-tab="health">Health Check</button>
+        <button class="tab-btn" data-tab="trends">Trends</button>
+        <button class="tab-btn" data-tab="assistant">AI Assistant</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section id="tab-dashboard" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">Medicine Adherence</span>
+          <strong id="kpi-adherence" class="kpi-value green">--%</strong>
+          <span id="kpi-doses" class="kpi-sub">-- of -- taken</span>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Blood Pressure</span>
+            <button class="link-btn" onclick="switchTab('health')">Edit</button>
+          </div>
+          <strong id="kpi-bp" class="kpi-value">--/--</strong>
+          <span class="kpi-sub">mmHg (Target &lt; 120/80)</span>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Blood Sugar</span>
+            <button class="link-btn" onclick="switchTab('health')">Edit</button>
+          </div>
+          <strong id="kpi-sugar" class="kpi-value">--</strong>
+          <span class="kpi-sub">mg/dL (Normal 70–99)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Clinical Assessment</span>
+          <strong id="kpi-risk" class="kpi-value green">--</strong>
+          <span id="kpi-sleep" class="kpi-sub">Sleep: -- hrs</span>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2>Today's Medicine Checklist</h2>
+          <p class="muted">Click a medicine to mark it as taken.</p>
+          <div id="dash-meds" class="list-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>Clinical Observations &amp; Guidance</h2>
+          <p class="muted">Preliminary observation based on recorded parameters; not a formal medical diagnosis.</p>
+          <ul id="dash-tips" class="tips-list"></ul>
+
+          <h3 class="subhead">Helpful Health Resources</h3>
+          <div class="resource-links">
+            <a href="https://sdgs.un.org/goals/goal3" target="_blank">Global Good Health &amp; Well-Being Guide</a>
+            <a href="https://www.who.int/news-room/fact-sheets/detail/hypertension" target="_blank">WHO: Managing High Blood Pressure</a>
+            <a href="https://www.who.int/news-room/fact-sheets/detail/diabetes" target="_blank">WHO: Diabetes &amp; Blood Sugar Care</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-medicines" class="tab-panel hidden">
+      <div class="two-col">
+        <div class="card">
+          <h2>Add a Medicine</h2>
+          <form id="med-form" class="form-stack">
+            <label>Medicine Name
+              <input id="med-name" type="text" required placeholder="e.g., Paracetamol" />
+            </label>
+            <label>Dosage
+              <input id="med-dose" type="text" required placeholder="e.g., 500 mg" />
+            </label>
+            <label>Reminder Time
+              <input id="med-time" type="text" required placeholder="e.g., 08:00 AM" />
+            </label>
+            <button type="submit" class="btn-primary">+ Add Medicine</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>All Scheduled Medicines</h2>
+          <div id="med-impact-bar" class="impact-bar">
+            Adherence: <strong id="med-adherence">--%</strong> · Clinical Assessment: <strong id="med-risk">--</strong>
+          </div>
+          <p id="med-feedback" class="muted">Updating adherence records reflects your prescribed regimen progress. Consult your physician prior to any therapeutic changes.</p>
+          <div id="full-meds" class="list-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-health" class="tab-panel hidden">
+      <div class="two-col">
+        <div class="card">
+          <h2>Update Daily Vitals</h2>
+          <form id="health-form" class="form-stack">
+            <label>Systolic Blood Pressure (mmHg)
+              <input id="h-sbp" type="number" required value="124" />
+            </label>
+            <label>Diastolic Blood Pressure (mmHg)
+              <input id="h-dbp" type="number" required value="80" />
+            </label>
+            <label>Fasting Blood Sugar (mg/dL)
+              <input id="h-sugar" type="number" required value="102" />
+            </label>
+            <label>Sleep Hours
+              <input id="h-sleep" type="number" step="0.5" required value="7.5" />
+            </label>
+            <button type="submit" class="btn-primary">Check Health Status</button>
+            <span id="health-saved-msg" class="saved-msg hidden">Vitals saved and dashboard updated!</span>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Clinical Assessment Summary</h2>
+          <div class="result-box">
+            <span>Assessment:</span>
+            <strong id="health-risk-badge" class="status-pill">--</strong>
+          </div>
+          <h3>Clinical Observations</h3>
+          <ul id="health-tips" class="tips-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-trends" class="tab-panel hidden">
+      <div class="two-col">
+        <div class="card">
+          <h2>Blood Pressure Over Time</h2>
+          <p class="muted">Systolic &amp; diastolic readings (mmHg)</p>
+          <div class="chart-wrap"><canvas id="bpChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h2>Fasting Blood Sugar Over Time</h2>
+          <p class="muted">With 100 mg/dL &amp; 126 mg/dL reference thresholds</p>
+          <div class="chart-wrap"><canvas id="sugarChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h2>Medicine Adherence Over Time</h2>
+          <p class="muted">Daily scheduled doses taken (%)</p>
+          <div class="chart-wrap"><canvas id="adherenceChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h2>Sleep Hours Over Time</h2>
+          <p class="muted">Recorded nightly sleep duration (hours)</p>
+          <div class="chart-wrap"><canvas id="sleepChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-assistant" class="tab-panel hidden">
+      <div class="card chat-card">
+        <h2>AI Health Assistant</h2>
+        <p class="muted">Ask questions about missed doses, blood pressure, blood sugar, or sleep.</p>
+
+        <div id="chat-box" class="chat-box">
+          <div class="msg bot">
+            Hello! How can I help you today?
+          </div>
+        </div>
+
+        <div class="quick-row">
+          <button class="quick-btn">What if I miss a dose?</button>
+          <button class="quick-btn">How to lower blood pressure?</button>
+          <button class="quick-btn">Normal blood sugar level?</button>
+          <button class="quick-btn">When is it an emergency?</button>
+        </div>
+
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" required placeholder="Type your health question..." />
+          <button type="submit" class="btn-primary">Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
